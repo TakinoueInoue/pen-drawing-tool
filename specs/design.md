@@ -1,0 +1,69 @@
+# 設計: ペン描画ツール（仮称）
+
+## 技術選定
+| 項目 | 選定 | 理由 |
+|---|---|---|
+| 言語 | Python 3.12 | 本人が知識を持つ。標準ライブラリで GUI が作れる |
+| GUI | Tkinter | 標準ライブラリ。追加インストール不要で exe 化も素直 |
+| 保存形式 | JSON（ストローク列） | 編集継続・アンドゥ・将来拡張に強い。人が読める |
+| PNG書き出し | Pillow | 定番ライブラリ。ストロークを再描画して画像化 |
+| exe化 | PyInstaller | 定番。Windows 上または GitHub Actions でビルド |
+| テスト | pytest（モデル層のみ） | GUI を介さず検証できる |
+
+代替案: PySide6（Qt）は見た目と機能が豊富だが、依存が大きく学習コストも上がる。今回は Tkinter で始め、拡張時に再検討する。
+
+## アーキテクチャ
+モデル（ドメイン）と GUI（表示・入力）と永続化を分ける。依存方向は GUI → モデル、永続化 → モデル。モデルは GUI を知らない。
+
+```plantuml
+@startuml
+class Stroke {
+  color: str
+  width: int
+  points: list[tuple[int,int]]
+  add_point(x, y)
+}
+class DrawingDocument {
+  strokes: list[Stroke]
+  add_stroke(stroke)
+  undo()
+  redo()
+  clear()
+  is_dirty: bool
+}
+class DocumentRepository {
+  save(document, path)
+  load(path) -> DrawingDocument
+  export_png(document, path, size)
+}
+class DrawingApp {
+  canvas
+  current_tool
+  on_mouse_down()
+  on_mouse_drag()
+  on_mouse_up()
+}
+DrawingDocument "1" o-- "*" Stroke
+DocumentRepository ..> DrawingDocument
+DrawingApp --> DrawingDocument
+DrawingApp --> DocumentRepository
+@enduml
+```
+
+## 保存形式（JSON）
+```json
+{
+  "version": 1,
+  "canvas": {"width": 960, "height": 640, "background": "#ffffff"},
+  "strokes": [
+    {"color": "#000000", "width": 3, "points": [[10, 20], [12, 24], [15, 30]]}
+  ]
+}
+```
+- `version` を持たせ、将来の形式変更に備える。
+- 消しゴムは「背景色の太いストローク」として実装する（MVP）。ストローク削除方式は将来課題。
+
+## 検証方針
+- モデル: ストローク追加、Undo/Redo、全消去、JSON 保存→読み込みの往復を自動テスト。
+- GUI: 手動確認チェックリスト（描画の滑らかさ、ファイルダイアログ、未保存確認）。
+- 配布: .exe を別環境（Python なし）で起動確認。SmartScreen 警告の出方も記録する。
