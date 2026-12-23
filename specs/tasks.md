@@ -6,13 +6,13 @@
 - 気づきメモはワークショップと講義の材料になる（どこで AI が外したか、検証に何が必要だったか）。
 
 ## タスク
-- [ ] 1. 環境確認: Windows の Python バージョン、エディタ（VS Code 等）、Git の有無
-- [ ] 2. モデル実装: Stroke / DrawingDocument（Undo/Redo 含む）+ 自動テスト
-- [ ] 3. 永続化: JSON 保存・読み込み + 往復テスト
+- [x] 1. 環境確認: Python 3.15.2 / VS Code 1.151.1 / Git 2.55.0.windows.5（2026-12-22確認）
+- [x] 2. モデル実装: Stroke / DrawingDocument（Undo/Redo 含む）+ 自動テスト（2026-12-22 muse実装・テスト8件合格。2026-12-23 Windows実機でもテスト8件合格）
+- [x] 3. 永続化: JSON 保存・読み込み + 往復テスト（同上。PNG書き出しはタスク5）
 - [ ] 4. GUI 最小版: キャンバス描画、色・太さ、消しゴム、全消去
 - [ ] 5. ファイル操作: 名前を付けて保存、開く、未保存確認、PNG 書き出し
 - [ ] 6. Windows 実機確認と修正（描画の滑らかさ、ダイアログ挙動）
-- [ ] 7. GitHub: リポジトリ作成、初回コミット、push（ここまでは最小限の操作だけ覚える）
+- [x] 7. GitHub: publicリポジトリ TakinoueInoue/pen-drawing-tool へ初回コミット（仕様・設計・タスク・README・.gitignoreの5ファイル）を発行（2026-12-22）。親フォルダ側に作られたGit設定の整理は別途
 - [ ] 8. exe 化: PyInstaller（手元 Windows または GitHub Actions）
 - [ ] 9. 配布: GitHub Releases に .exe を置き、知り合いに使ってもらう
 - [ ] 10. 振り返り: 経験メモをワークショップ用に1枚にまとめる
