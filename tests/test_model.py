@@ -3,6 +3,7 @@
 追加インストールなしで動くよう unittest 形式で書く（pytest でも実行可）。
 実行:  python -m unittest discover -s tests -v   （プロジェクト直下で）
 """
+import importlib.util
 import sys
 import tempfile
 import unittest
@@ -84,6 +85,24 @@ class TestJsonRoundTrip(unittest.TestCase):
     def test_unknown_version_rejected(self):
         with self.assertRaises(ValueError):
             DrawingDocument.from_dict({"version": 99, "strokes": []})
+
+
+@unittest.skipUnless(
+    importlib.util.find_spec("PIL") is not None, "Pillow が必要"
+)
+class TestPngExport(unittest.TestCase):
+    def test_export_png_keeps_dirty(self):
+        doc = DrawingDocument()
+        doc.add_stroke(make_stroke())
+        repo = DocumentRepository()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "drawing.png"
+            repo.export_png(doc, path)
+            data = path.read_bytes()
+        # PNGファイルの先頭8バイトは決まった署名になっている
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        # PNGは共有用。書き出しても未保存状態は消えない
+        self.assertTrue(doc.is_dirty)
 
 
 if __name__ == "__main__":

@@ -11,9 +11,11 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import messagebox
+from pathlib import Path
+from tkinter import filedialog, messagebox
 
 from model import DrawingDocument, Stroke
+from repository import DocumentRepository
 
 # 設計確認（2026-12-24）で合意した最小構成
 COLORS = [
@@ -41,8 +43,11 @@ class DrawingApp:
         self.current_width = WIDTHS[1][1]  # 初期値は「中」
         self.current_stroke: Stroke | None = None
         self.last_point: tuple[int, int] | None = None
+        # 現在のファイル名はGUIが持つ。モデルはファイルの場所を知らない
+        self.current_path: Path | None = None
+        self.repository = DocumentRepository()
 
-        root.title("ペン描画ツール（仮称）")
+        self._build_file_toolbar()
         self._build_toolbar()
         self.canvas = tk.Canvas(
             root,
@@ -62,9 +67,29 @@ class DrawingApp:
         self.canvas.bind("<ButtonRelease-1>", self.on_mouse_up)
         root.bind("<Control-z>", lambda _event: self.on_undo())
         root.bind("<Control-y>", lambda _event: self.on_redo())
+        root.bind("<Control-s>", lambda _event: self.on_save())
+        root.bind("<Control-o>", lambda _event: self.on_open())
+        root.bind("<Control-n>", lambda _event: self.on_new())
+        # 窓を閉じる操作もフレームワークから呼び返される（ハリウッドの法則）
+        root.protocol("WM_DELETE_WINDOW", self.on_close)
         self._update_status()
 
     # --- 画面構築 -----------------------------------------------------
+    def _build_file_toolbar(self) -> None:
+        toolbar = tk.Frame(self.root)
+        toolbar.pack(fill="x", padx=4, pady=(4, 0))
+        tk.Button(toolbar, text="新規", command=self.on_new).pack(side="left")
+        tk.Button(toolbar, text="開く", command=self.on_open).pack(
+            side="left", padx=2
+        )
+        tk.Button(toolbar, text="保存", command=self.on_save).pack(side="left")
+        tk.Button(toolbar, text="名前を付けて保存", command=self.on_save_as).pack(
+            side="left", padx=2
+        )
+        tk.Button(toolbar, text="PNG書き出し", command=self.on_export_png).pack(
+            side="left", padx=(10, 0)
+        )
+
     def _build_toolbar(self) -> None:
         toolbar = tk.Frame(self.root)
         toolbar.pack(fill="x", padx=4, pady=4)
@@ -195,6 +220,107 @@ class DrawingApp:
             self._redraw()
             self._update_status()
 
+    # --- ファイル操作 -------------------------------------------------
+    def _confirm_discard(self) -> bool:
+        """未保存の変更があれば3択で確認する。進めてよければ True。"""
+        if not self.document.is_dirty:
+            return True
+        answer = messagebox.askyesnocancel(
+            "未保存の変更", "変更を保存しますか？"
+        )
+        if answer is None:  # キャンセル: 操作自体をやめる
+            return False
+        if answer:  # はい: 保存してから進む
+            return self.on_save()
+        return True  # いいえ: 保存せずに進む
+
+    def on_new(self) -> None:
+        if not self._confirm_discard():
+            return
+        self.document = DrawingDocument()
+        self.current_path = None
+        self._redraw()
+        self._update_status()
+
+    def on_open(self) -> None:
+        if not self._confirm_discard():
+            return
+        path = filedialog.askopenfilename(
+            title="開く",
+            filetypes=[("描画データ (JSON)", "*.json"), ("すべてのファイル", "*.*")],
+        )
+        if not path:
+            return
+        try:
+            # 先に読み込みが成功してから入れ替える。失敗しても今の描画は残る
+            document = self.repository.load(path)
+        except Exception as error:
+            messagebox.showerror(
+                "開く", f"ファイルを開けませんでした。\n{error}"
+            )
+            return
+        self.document = document
+        self.current_path = Path(path)
+        self._redraw()
+        self._update_status()
+
+    def on_save(self) -> bool:
+        if self.current_path is None:
+            return self.on_save_as()
+        return self._save_to(self.current_path)
+
+    def on_save_as(self) -> bool:
+        path = filedialog.asksaveasfilename(
+            title="名前を付けて保存",
+            defaultextension=".json",
+            filetypes=[("描画データ (JSON)", "*.json"), ("すべてのファイル", "*.*")],
+        )
+        if not path:
+            return False
+        return self._save_to(Path(path))
+
+    def _save_to(self, path: Path) -> bool:
+        try:
+            self.repository.save(self.document, path)
+        except Exception as error:
+            messagebox.showerror(
+                "保存", f"保存できませんでした。\n{error}"
+            )
+            return False
+        self.current_path = path
+        self._update_status()
+        return True
+
+    def on_export_png(self) -> None:
+        path = filedialog.asksaveasfilename(
+            title="PNG書き出し",
+            defaultextension=".png",
+            filetypes=[("PNG画像", "*.png"), ("すべてのファイル", "*.*")],
+        )
+        if not path:
+            return
+        try:
+            self.repository.export_png(self.document, path)
+        except ImportError:
+            messagebox.showerror(
+                "PNG書き出し",
+                "Pillow がインストールされていません。\n"
+                "ターミナルで次を実行してください。\n\n"
+                "python -m pip install Pillow",
+            )
+            return
+        except Exception as error:
+            messagebox.showerror(
+                "PNG書き出し", f"書き出せませんでした。\n{error}"
+            )
+            return
+        # PNGは共有用。未保存状態と現在のファイル名は変えない
+        self._update_status()
+
+    def on_close(self) -> None:
+        if self._confirm_discard():
+            self.root.destroy()
+
     # --- 描画 ---------------------------------------------------------
     def _draw_segment(
         self,
@@ -229,6 +355,7 @@ class DrawingApp:
 
     def _redraw(self) -> None:
         """モデルのストローク列から画面を描き直す。"""
+        self.canvas.config(bg=self.document.background)
         self.canvas.delete("all")
         for stroke in self.document.strokes:
             if len(stroke.points) == 1:
@@ -244,6 +371,9 @@ class DrawingApp:
         self.status.config(
             text=f"ツール: {tool} / ストローク数: {len(self.document.strokes)} / {dirty}"
         )
+        name = self.current_path.name if self.current_path else "無題"
+        mark = " *" if self.document.is_dirty else ""
+        self.root.title(f"{name}{mark} - ペン描画ツール（仮称）")
 
 
 def main() -> None:
