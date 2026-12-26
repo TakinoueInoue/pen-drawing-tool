@@ -47,6 +47,9 @@ class DrawingApp:
         self.current_path: Path | None = None
         self.repository = DocumentRepository()
 
+        # 起動時に状態表示まで見えるよう左上寄りに出し、サイズは固定する
+        root.geometry("+20+20")
+        root.resizable(False, False)
         self._build_file_toolbar()
         self._build_toolbar()
         self.canvas = tk.Canvas(
@@ -373,7 +376,7 @@ class DrawingApp:
         )
         name = self.current_path.name if self.current_path else "無題"
         mark = " *" if self.document.is_dirty else ""
-        self.root.title(f"{name}{mark} - ペン描画ツール（仮称）")
+        self.root.title(f"{name}{mark} - PenDrawerX")
 
 
 def main() -> None:
