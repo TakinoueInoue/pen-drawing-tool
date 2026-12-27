@@ -77,6 +77,11 @@ DrawingApp --> DocumentRepository
 - 新規・開く・終了の前に未保存確認の3択（はい／いいえ／キャンセル）。キャンセルでは何も失われない。
 - PNG書き出しはPillowでストロークを再描画する。共有用なので未保存状態は消えない。保存直後のUndoで内容が戻っても `is_dirty` は未保存のまま（MVPの割り切り）。
 
+## exe化（タスク8、2026-12-27設計確認）
+- 依存はプロジェクト専用venv（`.venv`）に隔離する。PillowとPyInstallerはvenvへ入れる。
+- 理解のため、まずフォルダ型（`--onedir --console`）で中身と動作を確かめ、次に配布用1ファイル型（`--onefile --windowed`）を作る。
+- `build/`、`dist/`、`*.spec`、`.venv/` は生成物・環境固有物としてGitに入れない。exe本体はGitHub Releasesで配布する。
+
 ## 検証方針
 - モデル: ストローク追加、Undo/Redo、全消去、JSON 保存→読み込みの往復を自動テスト。
 - GUI: 手動確認チェックリスト（描画の滑らかさ、ファイルダイアログ、未保存確認）。

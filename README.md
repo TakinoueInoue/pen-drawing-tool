@@ -15,4 +15,8 @@ Windows 向けのシンプルな自由描画ツールです。ペンで自由に
 - 依存の導入: `python -m pip install -r requirements.txt`
 - 起動: `python src/app.py`
 - テスト: `python -m unittest discover -s tests -v`
-- exe化: PyInstaller（Windows 上で実行）
+- exe化（Windows上、venv使用）:
+  - `python -m venv .venv`
+  - `.venv\Scripts\python -m pip install -r requirements.txt pyinstaller`
+  - 確認用フォルダ型: `.venv\Scripts\python -m PyInstaller --onedir --console --name PenDrawerX src/app.py`
+  - 配布用1ファイル型: `.venv\Scripts\python -m PyInstaller --onefile --windowed --noconfirm --name PenDrawerX src/app.py`
